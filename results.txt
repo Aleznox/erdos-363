@@ -1,0 +1,7 @@
+Erdos #363 two-block length-4 census (census363.c, 4 threads)
+Control N=100000000 (reproduces David Balsa hqt2g7 exactly): 74 s
+PAIR 33 1680
+SUMMARY N=100000000 candidate_pairs=1 genuine_pairs=1
+Main run N=400000000: 336 s wall (user 169 s), ~4.8 GB temporary bucket files
+PAIR 33 1680
+SUMMARY N=400000000 candidate_pairs=1 genuine_pairs=1
