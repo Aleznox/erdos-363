@@ -51,8 +51,12 @@ def is_square_pair(a, b):
     return r * r == prod
 
 
-def brute_census(N):
-    """Exact kernels for all starts <= N via segmented factorisation."""
+def brute_census(N, planted=None):
+    """Exact kernels for all starts <= N via segmented factorisation.
+
+    planted, if given, maps a start x to a kernel value to use instead
+    of x's true block kernel (sensitivity control only).
+    """
     # squarefree kernel s(n) for n <= N+3
     rem = list(range(N + 4))
     ker = [1] * (N + 4)
@@ -82,6 +86,8 @@ def brute_census(N):
             s = ker[x + i]
             g = math.gcd(k, s)
             k = k // g * (s // g)
+        if planted and x in planted:
+            k = planted[x]
         if k in seen:
             for a in seen[k]:
                 if x - a >= 4:
@@ -103,6 +109,15 @@ def main():
     for bad in [(33, 1681), (32, 1680), (33, 1679), (34, 1680), (33, 36)]:
         assert not is_square_pair(*bad), f"perturbed pair {bad} must fail"
     print("sensitivity: 5 perturbed pairs correctly rejected")
+    # Planted-duplicate control: forcing start 100 to carry the kernel
+    # of block 33 must make the census report the pair (33, 100); with
+    # no plant, the census to 100 reports nothing.  This fails if the
+    # duplicate-kernel detection is broken.
+    assert brute_census(100) == []
+    planted_pairs = brute_census(100, planted={100: kernel_of_block(33)})
+    assert planted_pairs == [(33, 100)], planted_pairs
+    print("sensitivity: planted duplicate kernel at start 100 "
+          "correctly detected as pair (33, 100)")
 
     # 2. brute-force census to 10^6
     pairs = brute_census(10**6)

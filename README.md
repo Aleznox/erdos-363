@@ -52,6 +52,8 @@ bucket is sorted in memory.
 
 `verify363.py` is independent of the census code: it checks the pair
 (33, 1680) exactly from the definition, rejects five perturbed pairs,
+detects a planted duplicate kernel (start 100 forced to block 33's
+kernel must be reported as the pair (33, 100)),
 runs a brute-force exact-kernel census to 10^6 in pure Python (only pair:
 33, 1680), and checks `results.txt` consistency.
 
@@ -64,3 +66,8 @@ runs a brute-force exact-kernel census to 10^6 in pure Python (only pair:
 The 4·10^8 run and the 10^8 control timing are recorded in
 `results.txt`. Without OpenMP it also builds and runs, slower.
 Not peer reviewed. MIT licence.
+
+## AI assistance
+
+The search, computation and code were produced with AI assistance
+(Muse, Meta), declared here and in the submission.

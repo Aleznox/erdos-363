@@ -78,6 +78,21 @@ static int block_parity(uint32_t x, uint32_t *out){
     }
     return m;
 }
+/* Checked temporary-file I/O: any failure is fatal, so a short write
+   can never silently drop block hashes from the census. */
+static void write_entries(const Entry *buf, size_t n, FILE *f,
+                          const char *what){
+    if(n && fwrite(buf,sizeof(Entry),n,f)!=n){
+        fprintf(stderr,"error: short fwrite to bucket file (%s)\n",what);
+        exit(1);
+    }
+}
+static void close_checked(FILE *f, const char *what){
+    if(fclose(f)!=0){
+        fprintf(stderr,"error: fclose failed (%s)\n",what);
+        exit(1);
+    }
+}
 static int genuine_pair(uint32_t a, uint32_t b){
     if(b-a<4) return 0;
     uint32_t pa[64],pb[64];
@@ -141,13 +156,13 @@ int main(int argc,char**argv){
                 uint64_t H=h[i]^h[i+1]^h[i+2]^h[i+3];
                 int b=(int)(H>>58);
                 buf[b][bufn[b]].h=H; buf[b][bufn[b]].start=x; bufn[b]++;
-                if(bufn[b]==65536){ fwrite(buf[b],sizeof(Entry),bufn[b],bf[b]); bufn[b]=0; }
+                if(bufn[b]==65536){ write_entries(buf[b],bufn[b],bf[b],"phase 1"); bufn[b]=0; }
             }
             if(E==hi) break; S=E+1;
         }
         for(int b=0;b<NBUCKETS;b++){
-            if(bufn[b]) fwrite(buf[b],sizeof(Entry),bufn[b],bf[b]);
-            fclose(bf[b]); free(buf[b]);
+            if(bufn[b]) write_entries(buf[b],bufn[b],bf[b],"phase 1 flush");
+            close_checked(bf[b],"phase 1 bucket"); free(buf[b]);
         }
         free(rem); free(h);
     }
@@ -160,11 +175,26 @@ int main(int argc,char**argv){
             snprintf(path,sizeof path,"%s/t%d-b%02d.bin",tmpdir,t,b);
             struct stat st; if(stat(path,&st)==0) total+=st.st_size/sizeof(Entry);
         }
-        Entry *arr=malloc(total*sizeof(Entry)); size_t off=0;
+        Entry *arr=malloc((total?total:1)*sizeof(Entry)); size_t off=0;
         for(int t=0;t<T;t++){
             snprintf(path,sizeof path,"%s/t%d-b%02d.bin",tmpdir,t,b);
-            FILE *f=fopen(path,"rb"); if(!f) continue;
-            off+=fread(arr+off,sizeof(Entry),total-off,f); fclose(f); remove(path);
+            struct stat st;
+            if(stat(path,&st)!=0){ perror(path); return 1; }
+            size_t want=(size_t)st.st_size/sizeof(Entry);
+            FILE *f=fopen(path,"rb");
+            if(!f){ perror(path); return 1; }
+            if(fread(arr+off,sizeof(Entry),want,f)!=want){
+                fprintf(stderr,"error: short fread from %s\n",path);
+                return 1;
+            }
+            off+=want;
+            if(fclose(f)!=0){ perror(path); return 1; }
+            if(remove(path)!=0) perror(path); /* data already read */
+        }
+        if(off!=total){
+            fprintf(stderr,"error: bucket %d read %zu of %zu entries\n",
+                    b,off,total);
+            return 1;
         }
         qsort(arr,total,sizeof(Entry),cmp_entry);
         for(size_t i=0;i<total;){
